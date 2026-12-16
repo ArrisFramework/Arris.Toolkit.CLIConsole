@@ -4,6 +4,7 @@ namespace Arris\Toolkit;
 
 use Arris\Toolkit\CLI\Exceptions\MissingRequiredOptionException;
 use Arris\Toolkit\CLI\Option;
+use Arris\Toolkit\CLI\OptionBuilder;
 use Arris\Toolkit\CLI\OptionType;
 use Arris\Toolkit\CLI\Parser;
 use Arris\Toolkit\CLI\ParserNative;
@@ -35,6 +36,9 @@ final class CLIRunner
 
     /** @var array<string, string|null> Порядок групп для help: ключ - имя группы, значение - описание группы или null */
     private array $helpGroupOrder = [];
+
+    /** @var array<string, bool> */
+    private array $skippedHandlers = [];
 
     public function __construct(?string $scriptDescription = null, bool $useLegacyParser = false)
     {
@@ -81,11 +85,20 @@ final class CLIRunner
         ?bool               $required = null,
         Closure|array|null  $handler = null,
         ?string             $group = null,
-    ): self {
-        $this->parser->add(
-            new Option($option, $short, $description, $type, $default, $required, $handler, $group)
-        );
-        return $this;
+    ): OptionBuilder {
+        $opt = new Option($option, $short, $description, $type, $default, $required, $handler, $group);
+        $this->parser->add($opt);
+        return new OptionBuilder($this, $opt);
+    }
+
+    public function isHandlerSkipped(string $optionName): bool
+    {
+        return isset($this->skippedHandlers[$optionName]) && $this->skippedHandlers[$optionName] === true;
+    }
+
+    private function markHandlerSkipped(string $optionName): void
+    {
+        $this->skippedHandlers[$optionName] = true;
     }
 
     public function has(string $option): bool
@@ -124,6 +137,8 @@ final class CLIRunner
     {
         global $argv;
 
+        $this->skippedHandlers = [];
+
         try {
             $result = $this->parser->parse($argv ?? []);
         } catch (MissingRequiredOptionException $e) {
@@ -152,10 +167,35 @@ final class CLIRunner
     private function execute(): void
     {
         foreach ($this->parser->getOptions() as $option) {
-            if ($this->has($option->name) && $option->handler !== null) {
-                $value = $this->get($option->name);
-                $handler = $this->resolveHandler($option->handler);
-                $handler($value, $this);
+            if (!$this->has($option->name)) {
+                continue;
+            }
+
+            $value = $this->get($option->name);
+            $skipped = false;
+
+            if (!empty($option->before)) {
+                foreach ($option->before as $callback) {
+                    $beforeHandler = $this->resolveHandler($callback);
+                    $res = $beforeHandler($value, $this);
+                    if ($res === false) {
+                        $this->markHandlerSkipped($option->name);
+                        $skipped = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$skipped && $option->handler !== null) {
+                $mainHandler = $this->resolveHandler($option->handler);
+                $mainHandler($value, $this);
+            }
+
+            if (!empty($option->after)) {
+                foreach ($option->after as $callback) {
+                    $afterHandler = $this->resolveHandler($callback);
+                    $afterHandler($value, $this);
+                }
             }
         }
     }
@@ -222,7 +262,7 @@ final class CLIRunner
         throw new RuntimeException('Invalid handler format');
     }
 
-    private function showHelp(): void
+    public function showHelp(): void
     {
         if ($this->scriptDescription !== null) {
             $this->say($this->scriptDescription, true);

@@ -4,9 +4,15 @@ namespace Arris\Toolkit\CLI;
 
 use Closure;
 
-final readonly class Option
+final class Option
 {
     public readonly bool $required;
+
+    /** @var array<int, Closure|array> */
+    public array $before = [];
+
+    /** @var array<int, Closure|array> */
+    public array $after = [];
 
     /**
      * @param string $name
@@ -26,9 +32,11 @@ final readonly class Option
         public mixed              $default,
         ?bool                     $required = null,
         public Closure|array|null $handler = null,
-        public ?string            $group = null,
+        public ?string             $group = null,
     ) {
         $this->required = $required ?? false;
+        $this->before = [];
+        $this->after = [];
     }
 
     public function isFlag(): bool

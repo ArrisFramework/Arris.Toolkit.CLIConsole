@@ -403,7 +403,38 @@ $cli->run();
 | `isVerbose(): bool`                                                                                                                                                                                                       | Включен ли verbose-режим |
 | `say(string $message, bool $always = false): void`                                                                                                                                                                        | Вывести сообщение. С `always: true` — всегда, иначе только с `--verbose` |
 
-TODO: 
+
+## Цепочка обработчиков `before() / handler() / after()`
+
+`register()` возвращает `Arris\Toolkit\CLI\OptionBuilder`, позволяющий строить цепочку для конкретной опции.
+
+```php
+$cli->register(option: 'make', description: 'Make', type: CLIOptionType::Flag)
+    ->before(function ($value, $cli){
+        var_dump('before make');
+
+        $result = \Arris\Toolkit\CLIPrompt::readline("Точно cобрать? Y/N: ", '(Y|y|N|n)');
+        return strtoupper($result) === 'Y';
+    })
+    ->handler( function ($value, $cli) { 
+        var_dump('made');
+    })
+    ->after( function ($value, $cli) { 
+        var_dump('after make');
+    });
+```
+
+**Правила:**
+- `before()` добавляет предобработчики. Выполняются в порядке добавления, только если опция передана.
+- Если `before()` вернёт **строго `false`** (`=== false`) — основной `handler()` **не вызывается**. Любое другое значение (`true`, `null`, отсутствие возврата) — продолжает выполнение.
+- `handler()` в цепочке **перекрывает** хендлер, переданный в `register()`. Если `handler()` не задан ни в `register()`, ни через `->handler()` — основной обработчик не вызывается.
+- `after()` добавляет постобработчики. Выполняются **всегда** после `before()` и (при необходимости) основного `handler()`. Порядок добавления.
+- В `after()` можно проверить, был ли пропущен основной хендлер через `$cli->isHandlerSkipped($optionName)`.
+- `before()`, `handler()`, `after()` поддерживают те же форматы, что и обычные хендлеры: `Closure`, `[object, 'method']`, `[ClassName::class, 'method']` (с учётом `registerClass()`).
+- Если `before()` и `after()` не используются — поведение полностью совместимо со старым стилем.
+
+
+ 
 
 ### `CLIOptionType`
 
@@ -461,7 +492,7 @@ Use --help for available options
 
 Аналогично для `--delete=` (пустое значение после `=` без кавычек), `-d` без следующего валидного значения.
 
-Пустое значение можно передать явно: `-d ""` или в кавычках. `--delete=""` в зависимости от того, как передаст shell — в новом парсере `--delete=` трактуется как отсутствие значения, пустая строка как отдельный токен принимается.
+Пустое значение можно передать явно: `-d ""` (отдельный токен в кавычках). `--option=` трактуется как отсутствие значения для `WithValue` (ошибка при отсутствии `default`).
 
 ### Невозможно инстанциировать класс
 
@@ -497,3 +528,4 @@ MIT
 ## Автор
 
 Karel Wintersky — [github.com/KarelWintersky/Arris](https://github.com/KarelWintersky/Arris)
+
