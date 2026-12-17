@@ -17,12 +17,15 @@ use Throwable;
 /**
  * Оркестратор CLI: регистрация → парсинг → выполнение
  */
-final class CLIRunner
+final class CLIRunner implements CLIRunnerInterface
 {
     private Parser|ParserNative $parser;
 
     /** @var array<string, mixed> */
     private array $optionsValues = [];
+
+    /** @var array<string, bool> */
+    private array $providedOptions = [];
 
     /** @var array<string, mixed> */
     private array $variables = [];
@@ -103,7 +106,7 @@ final class CLIRunner
 
     public function has(string $option): bool
     {
-        return array_key_exists($option, $this->optionsValues);
+        return array_key_exists($option, $this->providedOptions);
     }
 
     public function get(string $option): mixed
@@ -148,6 +151,7 @@ final class CLIRunner
         }
 
         $this->optionsValues = $result['values'];
+        $this->providedOptions = $result['provided'] ?? [];
         $this->verbose = $result['verbose'];
 
         if ($result['help']) {
@@ -155,7 +159,7 @@ final class CLIRunner
             return false;
         }
 
-        if (empty($this->optionsValues) && !$this->verbose) {
+        if (empty($this->providedOptions) && !$this->verbose) {
             $this->showHelp();
             return false;
         }
@@ -271,19 +275,36 @@ final class CLIRunner
 
         $this->say("<font color='green'>Available options:</font>", true);
 
-        $builtinOptions = [
-            [
-                'label' => '-h, --help',
-                'label_with_tags' => "<font color='yellow'>-h, --help</font>",
+        $options = $this->parser->getOptions();
+        $helpLongOverridden = isset($options['help']);
+        $helpShortOverridden = false;
+        foreach ($options as $option) {
+            if ($option->short === 'h') {
+                $helpShortOverridden = true;
+                break;
+            }
+        }
+
+        $builtinOptions = [];
+        $helpLabel = match (true) {
+            $helpLongOverridden && $helpShortOverridden => null,
+            $helpLongOverridden => '-h',
+            $helpShortOverridden => '--help',
+            default => '-h, --help',
+        };
+        if ($helpLabel !== null) {
+            $builtinOptions[] = [
+                'label' => $helpLabel,
+                'label_with_tags' => "<font color='yellow'>{$helpLabel}</font>",
                 'description' => 'Show this help',
                 'suffix' => '',
-            ],
-            [
-                'label' => '-v, --verbose',
-                'label_with_tags' => "<font color='yellow'>-v, --verbose</font>",
-                'description' => 'Enable verbose output',
-                'suffix' => '',
-            ],
+            ];
+        }
+        $builtinOptions[] = [
+            'label' => '-v, --verbose',
+            'label_with_tags' => "<font color='yellow'>-v, --verbose</font>",
+            'description' => 'Enable verbose output',
+            'suffix' => '',
         ];
 
         // Выводим встроенные опции

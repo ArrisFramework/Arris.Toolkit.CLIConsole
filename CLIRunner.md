@@ -109,6 +109,7 @@ $cli->register(
 - **Автоматического выставления `required=true` при `WithValue` без `default` больше нет.** Раньше это поведение существовало, сейчас убрано намеренно. Обязательность самой опции задаётся только явным `required: true`.
 - Если опция типа `WithValue` передана, но значение не предоставлено и `default === null` — парсер бросает `MissingRequiredOptionException` с сообщением `value for option --{name} (-{short}) REQUIRED, default value is not set` и скрипт завершается с кодом `2`.
 - Если опция типа `WithValue` **не передана вообще** и нет `default` и `required === false` — опция просто отсутствует в `$values`, обработчик не вызывается.
+- Если опция **не передана**, но у неё есть `default` — значение доступно через `$cli->get()`, но `$cli->has()` возвращает `false`, и обработчик не вызывается.
 
 ```php
 // Опция не обязательна. Если передана - значение ОБЯЗАТЕЛЬНО. Если не передана - игнорируем.
@@ -174,7 +175,7 @@ $cli->register(
 
 ```bash
 $ php script.php
-Error: Missing required option: --database
+Error: Missing required value for option --database
 Use --help for available options
 ```
 
@@ -252,6 +253,8 @@ Use $cli->registerClass(RedisService::class, new RedisService(...)) to provide a
 ### `--help` / `-h`
 
 Показывает справку. Всегда выводится независимо от `--verbose`.
+
+Обе формы можно переопределить, зарегистрировав собственную опцию с именем `help` или short-именем `h`. В этом случае встроенный help для переопределённого токена отключается, вызывается ваш обработчик, а в сгенерированной справке остаётся только непереопределённая форма (или строка встроенного help скрывается, если переопределены обе).
 
 ### `--verbose` / `-v`
 
@@ -393,7 +396,7 @@ $cli->run();
 | Метод                                                                                                                                                                                                                     | Описание |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---|
 | `__construct(?string $scriptDescription = null, bool $useLegacyParser = false)`                                                                                                                                          | Создание runner'а с опциональным описанием скрипта. При `$useLegacyParser = true` используется `ParserNative` на основе `getopt()` |
-| `register(string $option, ?string $short = null, string $description = '', CLIOptionType $type = Flag, mixed $default = null, ?bool $required = null, Closure\|array\|null $handler = null, ?string $group = null): self` | Регистрация опции |
+| `register(string $option, ?string $short = null, string $description = '', CLIOptionType $type = Flag, mixed $default = null, ?bool $required = null, Closure\|array\|null $handler = null, ?string $group = null): OptionBuilder` | Регистрация опции |
 | `registerClass(string $className, object $instance): self`                                                                                                                                                                | Регистрация готового инстанса класса |
 | `run(): bool`                                                                                                                                                                                                             | Запуск обработки CLI. Возвращает `false` если был показан help |
 | `has(string $option): bool`                                                                                                                                                                                               | Была ли передана опция |
@@ -453,7 +456,7 @@ $parser = new Arris\Toolkit\CLI\Parser(); // новый токен-парсер 
 $parser->add(new Arris\Toolkit\CLI\Option('config', 'c', 'Config file', Arris\Toolkit\CLI\OptionType::WithValue, null, false, null));
 
 $result = $parser->parse($argv);
-// ['values' => [...], 'help' => bool, 'verbose' => bool]
+// ['values' => [...], 'provided' => [...], 'help' => bool, 'verbose' => bool]
 ```
 
 `ParserNative` — legacy парсер на основе `getopt()`. Доступен через `new CLIRunner($desc, true)`.
@@ -475,7 +478,7 @@ $result = $parser->parse($argv);
 Когда опция помечена как `required: true`, но не передана:
 
 ```bash
-Error: Missing required option: --config (-c)
+Error: Missing required value for option --config (-c)
 Use --help for available options
 ```
 Exit code: `2`
@@ -507,14 +510,14 @@ Use $cli->registerClass(MyService::class, new MyService(...)) to provide a pre-c
 Method MyService::unknownMethod() does not exist
 ```
 
-### Попытка зарегистрировать опцию с зарезервированным именем (legacy/parser behavior)
+### Попытка зарегистрировать опцию с зарезервированным именем
 
-В `ParserNative` (getopt) при регистрации опции с именем `verbose` или коротким `v` бросается исключение:
+В обоих парсерах (`Parser` и `ParserNative`) при регистрации опции с именем `verbose` или коротким `v` бросается исключение:
 ```
 Option name 'verbose' or short 'v' is reserved for built-in verbose mode
 ```
 
-В новом токен-парсере `Parser` это ограничение снято — можно переопределить `--help/-h`, `--verbose/-v`, но делать этого **не рекомендуется**.
+Опции `help`/`-h` переопределять можно — для них работает кастомный обработчик. Также при регистрации проверяются занятость короткого имени (`-c`) и то, что short состоит ровно из одного символа; пустая строка трактуется как отсутствие short.
 
 ## Требования
 

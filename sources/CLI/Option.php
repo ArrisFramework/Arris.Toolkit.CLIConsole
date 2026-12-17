@@ -34,6 +34,7 @@ final class Option
         public Closure|array|null $handler = null,
         public ?string             $group = null,
     ) {
+        $this->short = ($short === '' ? null : $short);
         $this->required = $required ?? false;
         $this->before = [];
         $this->after = [];

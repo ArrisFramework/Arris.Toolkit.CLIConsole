@@ -18,12 +18,32 @@ final class Parser
         if (isset($this->options[$option->name])) {
             throw new RuntimeException("Option '{$option->name}' already registered");
         }
+
+        if ($option->name === 'verbose' || $option->short === 'v') {
+            throw new RuntimeException(
+                "Option name 'verbose' or short 'v' is reserved for built-in verbose mode"
+            );
+        }
+
+        if ($option->short !== null) {
+            if (strlen($option->short) !== 1) {
+                throw new RuntimeException("Short option '{$option->short}' must be a single character");
+            }
+            foreach ($this->options as $existing) {
+                if ($existing->short === $option->short) {
+                    throw new RuntimeException(
+                        "Short option '-{$option->short}' already registered for option '{$existing->name}'"
+                    );
+                }
+            }
+        }
+
         $this->options[$option->name] = $option;
         return $this;
     }
 
     /**
-     * @return array{values: array<string, mixed>, help: bool, verbose: bool}
+     * @return array{values: array<string, mixed>, provided: array<string, bool>, help: bool, verbose: bool}
      * @throws MissingRequiredOptionException
      */
     public function parse(array $argv): array
@@ -37,11 +57,15 @@ final class Parser
             }
         }
 
+        $helpLongOverridden = isset($longMap['help']);
+        $helpShortOverridden = isset($shortMap['h']);
+
         $tokens = array_slice($argv, 1);
         $count = count($tokens);
         $i = 0;
         $afterDoubleDash = false;
         $values = [];
+        $provided = [];
         $help = false;
         $verbose = false;
 
@@ -64,7 +88,13 @@ final class Parser
                 continue;
             }
 
-            if ($token === '-h' || $token === '--help') {
+            if ($token === '--help' && !$helpLongOverridden) {
+                $help = true;
+                $i++;
+                continue;
+            }
+
+            if ($token === '-h' && !$helpShortOverridden) {
                 $help = true;
                 $i++;
                 continue;
@@ -98,6 +128,7 @@ final class Parser
 
                     if ($option->isFlag()) {
                         $values[$name] = true;
+                        $provided[$name] = true;
                         $i++;
                         continue;
                     }
@@ -106,11 +137,13 @@ final class Parser
                         if ($value === '') {
                             if ($explicitEmptyQuotes) {
                                 $values[$name] = '';
+                                $provided[$name] = true;
                                 $i++;
                                 continue;
                             }
                             if ($option->default !== null) {
                                 $values[$name] = $option->default;
+                                $provided[$name] = true;
                             } else {
                                 $shortLabel = $option->short ? " (-{$option->short})" : '';
                                 throw new MissingRequiredOptionException(
@@ -123,11 +156,13 @@ final class Parser
                             continue;
                         }
                         $values[$name] = $value;
+                        $provided[$name] = true;
                         $i++;
                         continue;
                     }
 
                     $values[$name] = $value;
+                    $provided[$name] = true;
                     $i++;
                     continue;
                 }
@@ -142,6 +177,7 @@ final class Parser
 
                 if ($option->isFlag()) {
                     $values[$name] = true;
+                    $provided[$name] = true;
                     $i++;
                     continue;
                 }
@@ -172,6 +208,7 @@ final class Parser
 
                     if ($option->isFlag()) {
                         $values[$name] = true;
+                        $provided[$name] = true;
                         $i++;
                         continue;
                     }
@@ -180,6 +217,7 @@ final class Parser
                         if ($i + 1 >= $count) {
                             if ($option->default !== null) {
                                 $values[$name] = $option->default;
+                                $provided[$name] = true;
                                 $i++;
                                 continue;
                             }
@@ -195,6 +233,7 @@ final class Parser
                         if (!is_string($nextToken)) {
                             if ($option->default !== null) {
                                 $values[$name] = $option->default;
+                                $provided[$name] = true;
                                 $i++;
                                 continue;
                             }
@@ -209,6 +248,7 @@ final class Parser
                         if (str_starts_with($nextToken, '-')) {
                             if ($option->default !== null) {
                                 $values[$name] = $option->default;
+                                $provided[$name] = true;
                                 $i++;
                                 continue;
                             }
@@ -225,11 +265,13 @@ final class Parser
                         }
 
                         $values[$name] = $nextToken;
+                        $provided[$name] = true;
                         $i += 2;
                         continue;
                     }
 
                     $values[$name] = true;
+                    $provided[$name] = true;
                     $i++;
                     continue;
                 }
@@ -246,6 +288,7 @@ final class Parser
                             throw new RuntimeException("Option '-{$c}' cannot be combined");
                         }
                         $values[$opt->name] = true;
+                        $provided[$opt->name] = true;
                     }
                     $i++;
                     continue;
@@ -279,6 +322,7 @@ final class Parser
 
         return [
             'values' => $values,
+            'provided' => $provided,
             'help' => $help,
             'verbose' => $verbose,
         ];

@@ -20,7 +20,8 @@ namespace Arris\Toolkit;
 class CLIConsole implements CLIConsoleInterface
 {
     private const PATTERN_BR = '#(?<br>\<br\s?\/?\>)#U';
-    private const PATTERN_HR = '#<\s*hr\s*(?:(?<attrName1>\w+)=[\\\"\'](?<attrValue1>\S*)[\\\"\'])?\s*(?:(?<attrName2>\w+)=[\\\"\'](?<attrValue2>\S*)[\\\"\'])>?#';
+    private const PATTERN_HR = '#<\s*hr\b(?<attributes>[^>]*)>#i';
+    private const PATTERN_HR_ATTR = '#(?<name>[a-zA-Z]+)\s*=\s*["\'](?<value>[^"\']*)["\']#';
     private const PATTERN_FONT = '#(?<Full>\<font[\s]+color=[\\\'\"](?<Color>[\D]+)[\\\'\"]\>(?<Content>.*)\<\/font\>)#U';
     private const PATTERN_STRONG = '#(?<Full>\<strong\>(?<Content>.*)\<\/strong\>)#U';
 
@@ -64,13 +65,21 @@ class CLIConsole implements CLIConsoleInterface
         // replace <hr>
         $pattern_hr = self::PATTERN_HR;
         $message = \preg_replace_callback($pattern_hr, function ($matches) {
-            $attrName1  = $matches['attrName1'] ?? null;
-            $attrName2  = $matches['attrName2'] ?? null;
-            $attrValue1 = $matches['attrValue1'] ?? null;
-            $attrValue2 = $matches['attrValue2'] ?? null;
+            $color = 'white';
+            $width = self::$options['hr_length'];
+            $attributes = $matches['attributes'] ?? '';
 
-            $color = $attrName1 === 'color' ? $attrValue1 : ($attrName2 === 'color' ? $attrValue2 : 'white');
-            $width = $attrName1 === 'width' ? $attrValue1 : ($attrName2 === 'width' ? $attrValue2 : 80);
+            if (\preg_match_all(self::PATTERN_HR_ATTR, $attributes, $attrMatches, PREG_SET_ORDER)) {
+                foreach ($attrMatches as $attr) {
+                    $attrName = \strtolower($attr['name']);
+                    if ($attrName === 'color') {
+                        $color = $attr['value'];
+                    } elseif ($attrName === 'width') {
+                        $width = $attr['value'];
+                    }
+                }
+            }
+
             $width = \max((int)$width, 0);
             $line = \str_repeat('-', $width);
             $color = self::FOREGROUND_COLORS[$color] ?? self::FOREGROUND_COLORS['white'];

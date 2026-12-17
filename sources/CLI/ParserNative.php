@@ -18,26 +18,52 @@ final class ParserNative
         if (isset($this->options[$option->name])) {
             throw new RuntimeException("Option '{$option->name}' already registered");
         }
+
+        if ($option->name === 'verbose' || $option->short === 'v') {
+            throw new RuntimeException(
+                "Option name 'verbose' or short 'v' is reserved for built-in verbose mode"
+            );
+        }
+
+        if ($option->short !== null) {
+            if (strlen($option->short) !== 1) {
+                throw new RuntimeException("Short option '{$option->short}' must be a single character");
+            }
+            foreach ($this->options as $existing) {
+                if ($existing->short === $option->short) {
+                    throw new RuntimeException(
+                        "Short option '-{$option->short}' already registered for option '{$existing->name}'"
+                    );
+                }
+            }
+        }
+
         $this->options[$option->name] = $option;
         return $this;
     }
 
     /**
-     * @return array{values: array<string, mixed>, help: bool, verbose: bool}
+     * @return array{values: array<string, mixed>, provided: array<string, bool>, help: bool, verbose: bool}
      * @throws MissingRequiredOptionException
      */
     public function parse(array $argv): array
     {
-        $short = 'hv';
-        $long = ['help', 'verbose'];
+        $helpLongOverridden = isset($this->options['help']);
+        $helpShortOverridden = false;
+        foreach ($this->options as $option) {
+            if ($option->short === 'h') {
+                $helpShortOverridden = true;
+                break;
+            }
+        }
+
+        $short = 'v' . ($helpShortOverridden ? '' : 'h');
+        $long = ['verbose'];
+        if (!$helpLongOverridden) {
+            $long[] = 'help';
+        }
 
         foreach ($this->options as $option) {
-            if ($option->name === 'verbose' || $option->short === 'v') {
-                throw new RuntimeException(
-                    "Option name 'verbose' or short 'v' is reserved for built-in verbose mode"
-                );
-            }
-
             $short .= $option->getShortPattern();
             $long[] = $option->getLongPattern();
         }
@@ -50,12 +76,15 @@ final class ParserNative
             throw new RuntimeException('Failed to parse CLI options');
         }
 
-        $help = array_key_exists('h', $parsed) || array_key_exists('help', $parsed);
+        $help = (!$helpLongOverridden && array_key_exists('help', $parsed))
+            || (!$helpShortOverridden && array_key_exists('h', $parsed));
         $verbose = array_key_exists('v', $parsed) || array_key_exists('verbose', $parsed);
 
         $values = [];
+        $provided = [];
         foreach ($this->options as $name => $option) {
             if (array_key_exists($name, $parsed)) {
+                $provided[$name] = true;
                 if ($option->isFlag()) {
                     $values[$name] = true;
                 } else {
@@ -87,6 +116,7 @@ final class ParserNative
                     $values[$name] = $rawValue;
                 }
             } elseif ($option->short !== null && array_key_exists($option->short, $parsed)) {
+                $provided[$name] = true;
                 if ($option->isFlag()) {
                     $values[$name] = true;
                 } else {
@@ -132,6 +162,7 @@ final class ParserNative
 
         return [
             'values' => $values,
+            'provided' => $provided,
             'help' => $help,
             'verbose' => $verbose,
         ];

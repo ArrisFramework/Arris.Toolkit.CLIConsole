@@ -2,11 +2,14 @@
 
 namespace Arris\Toolkit;
 
+use Arris\Toolkit\CLI\OptionBuilder;
 use Arris\Toolkit\CLI\OptionType;
+use Closure;
 
 interface CLIRunnerInterface
 {
-    public function __construct(?string $scriptDescription = null);
+    public function __construct(?string $scriptDescription = null, bool $useLegacyParser = false);
+    public function setHelpGroupOrder(array $order): self;
     public function registerClass(string $className, object $instance): self;
 
     public function register(
@@ -17,8 +20,10 @@ interface CLIRunnerInterface
         mixed              $default = null,
         ?bool              $required = null,
         Closure|array|null $handler = null,
-    ): self;
+        ?string            $group = null,
+    ): OptionBuilder;
 
+    public function isHandlerSkipped(string $optionName): bool;
     public function has(string $option): bool;
     public function get(string $option): mixed;
     public function set(string $key, mixed $value): void;
@@ -27,5 +32,6 @@ interface CLIRunnerInterface
     public function say(string $message, bool $always = false): void;
 
     public function run(): bool;
+    public function showHelp(): void;
 
 }
