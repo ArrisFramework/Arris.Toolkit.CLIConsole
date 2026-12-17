@@ -182,12 +182,16 @@ final class ParserNative
             $longName = '--' . $option->name;
             $shortName = $option->short !== null ? '-' . $option->short : null;
 
-            foreach ($argv as $arg) {
+            foreach ($argv as $index => $arg) {
                 if (!is_string($arg)) {
                     continue;
                 }
                 if ($arg === $longName || ($shortName !== null && $arg === $shortName)) {
                     if ($option->default !== null) {
+                        continue;
+                    }
+                    $nextArg = $argv[$index + 1] ?? null;
+                    if (is_string($nextArg) && $nextArg !== '' && !str_starts_with($nextArg, '-')) {
                         continue;
                     }
                     $shortLabel = $option->short ? " (-{$option->short})" : '';

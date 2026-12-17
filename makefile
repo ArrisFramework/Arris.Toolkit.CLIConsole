@@ -3,8 +3,8 @@
 help:
 	@perl -e '$(HELP_ACTION)' $(MAKEFILE_LIST)
 
-#test:		##@test PHPUnit tests
-#	@php ./vendor/bin/phpunit --testdox tests
+test:		##@test Run test suite
+	@php tests/run.php
 
 # ------------------------------------------------
 # Add the following 'help' target to your makefile, add help text after each target name starting with '\#\#'
