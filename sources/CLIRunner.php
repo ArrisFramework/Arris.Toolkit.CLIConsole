@@ -136,23 +136,41 @@ final class CLIRunner implements CLIRunnerInterface
         }
     }
 
-    public function run(): bool
+    /**
+     * Разбирает argv и обновляет состояние runner.
+     * Не печатает help, не вызывает handler'ы и не завершает процесс.
+     *
+     * @param array<int, string>|null $argv Полный argv, включая имя скрипта; null => global $argv
+     * @return array{values: array<string, mixed>, provided: array<string, bool>, help: bool, verbose: bool}
+     * @throws MissingRequiredOptionException
+     */
+    public function parse(?array $argv = null): array
     {
-        global $argv;
+        $argv ??= $GLOBALS['argv'] ?? [];
 
         $this->skippedHandlers = [];
 
+        $result = $this->parser->parse($argv);
+
+        $this->optionsValues = $result['values'];
+        $this->providedOptions = $result['provided'] ?? [];
+        $this->verbose = $result['verbose'];
+
+        return $result;
+    }
+
+    /**
+     * Фасад: parse() → обработка help/no-options → dispatch().
+     */
+    public function run(?array $argv = null): bool
+    {
         try {
-            $result = $this->parser->parse($argv ?? []);
+            $result = $this->parse($argv);
         } catch (MissingRequiredOptionException $e) {
             $this->say("<font color='red'>Error: {$e->getMessage()}</font>", true);
             $this->say("<font color='yellow'>Use --help for available options</font>", true);
             exit(2);
         }
-
-        $this->optionsValues = $result['values'];
-        $this->providedOptions = $result['provided'] ?? [];
-        $this->verbose = $result['verbose'];
 
         if ($result['help']) {
             $this->showHelp();
@@ -164,12 +182,18 @@ final class CLIRunner implements CLIRunnerInterface
             return false;
         }
 
-        $this->execute();
+        $this->dispatch();
         return true;
     }
 
-    private function execute(): void
+    /**
+     * Выполняет before/handler/after для опций, которые были реально переданы.
+     * Ничего не парсит и не обрабатывает help.
+     */
+    public function dispatch(): void
     {
+        $this->skippedHandlers = [];
+
         foreach ($this->parser->getOptions() as $option) {
             if (!$this->has($option->name)) {
                 continue;

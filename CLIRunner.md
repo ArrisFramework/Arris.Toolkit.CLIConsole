@@ -290,6 +290,26 @@ Available options:
 
 Пометка `[required]` автоматически добавляется для обязательных опций в конце строки, не ломая выравнивание.
 
+## Раздельный запуск: `parse()`, `dispatch()`, `run()`
+
+`run()` — привычный фасад, но при необходимости парсинг и выполнение можно вызвать раздельно — например, чтобы перехватить ошибки парсинга без `exit(2)`:
+
+```php
+try {
+    $result = $cli->parse($argv);
+} catch (\Arris\Toolkit\CLI\Exceptions\MissingRequiredOptionException $e) {
+    // своя обработка ошибки
+}
+
+if (!$result['help'] && ($result['provided'] !== [] || $cli->isVerbose())) {
+    $cli->dispatch();
+}
+```
+
+- `parse(?array $argv = null)` — только разбор аргументов; `null` означает использовать глобальный `$argv`;
+- `dispatch()` — только вызов обработчиков для реально переданных опций;
+- `run(?array $argv = null)` — фасад, сохраняющий прежнее поведение, включая вывод ошибки и `exit(2)` при `MissingRequiredOptionException`.
+
 ## Работа с состоянием
 
 ### Переменные приложения (`set` / `getVar`)
@@ -398,7 +418,9 @@ $cli->run();
 | `__construct(?string $scriptDescription = null, bool $useLegacyParser = false)`                                                                                                                                          | Создание runner'а с опциональным описанием скрипта. При `$useLegacyParser = true` используется `ParserNative` на основе `getopt()` |
 | `register(string $option, ?string $short = null, string $description = '', CLIOptionType $type = Flag, mixed $default = null, ?bool $required = null, Closure\|array\|null $handler = null, ?string $group = null): OptionBuilder` | Регистрация опции |
 | `registerClass(string $className, object $instance): self`                                                                                                                                                                | Регистрация готового инстанса класса |
-| `run(): bool`                                                                                                                                                                                                             | Запуск обработки CLI. Возвращает `false` если был показан help |
+| `parse(?array $argv = null): array`                                                                                                                                                                                       | Разобрать argv и обновить состояние runner (`values`, `provided`, `verbose`, `help`). Не печатает help, не запускает handler'ы и не делает `exit`. Может бросить `MissingRequiredOptionException` |
+| `dispatch(): void`                                                                                                                                                                                                        | Выполнить `before`/`handler`/`after` для переданных опций после `parse()` |
+| `run(?array $argv = null): bool`                                                                                                                                                                                          | Фасад: `parse()` → обработка help/no-options → `dispatch()`. Возвращает `false` если был показан help |
 | `has(string $option): bool`                                                                                                                                                                                               | Была ли передана опция |
 | `get(string $option): mixed`                                                                                                                                                                                              | Значение опции |
 | `set(string $key, mixed $value): void`                                                                                                                                                                                    | Установить переменную приложения |

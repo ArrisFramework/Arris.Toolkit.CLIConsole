@@ -31,7 +31,9 @@ interface CLIRunnerInterface
     public function isVerbose(): bool;
     public function say(string $message, bool $always = false): void;
 
-    public function run(): bool;
+    public function parse(?array $argv = null): array;
+    public function dispatch(): void;
+    public function run(?array $argv = null): bool;
     public function showHelp(): void;
 
 }

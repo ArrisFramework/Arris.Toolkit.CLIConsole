@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arris\Toolkit\Tests;
 
+use Arris\Toolkit\CLI\Exceptions\MissingRequiredOptionException;
 use Arris\Toolkit\CLI\OptionBuilder;
 use Arris\Toolkit\CLI\OptionType;
 use Arris\Toolkit\CLIRunner;
@@ -365,6 +366,117 @@ final class CLIRunnerTest extends TestCase
         $firstPos = strpos($output, 'First:');
         $this->assertTrue(is_int($secondPos) && is_int($firstPos) && $secondPos < $firstPos);
         $this->assertContains('Second group description', $output);
+    }
+
+    public function testParsePopulatesStateWithoutExecutingHandlersOrOutput(): void
+    {
+        $cli = new CLIRunner('Test');
+        $called = false;
+        $cli->register(
+            option: 'make',
+            description: 'Make',
+            type: OptionType::Flag,
+            handler: function () use (&$called): void {
+                $called = true;
+            }
+        );
+        $cli->register(
+            option: 'config',
+            description: 'Config',
+            type: OptionType::WithValue,
+            default: 'default.ini'
+        );
+
+        ob_start();
+        $result = $cli->parse(['script', '--make', '--verbose']);
+        $output = ob_get_clean();
+
+        $this->assertFalse($called);
+        $this->assertSame('', $output);
+        $this->assertSame(['make' => true, 'config' => 'default.ini'], $result['values']);
+        $this->assertSame(['make' => true], $result['provided']);
+        $this->assertFalse($result['help']);
+        $this->assertTrue($result['verbose']);
+        $this->assertTrue($cli->has('make'));
+        $this->assertFalse($cli->has('config'));
+        $this->assertSame('default.ini', $cli->get('config'));
+        $this->assertTrue($cli->isVerbose());
+    }
+
+    public function testParseHelpDoesNotPrintHelp(): void
+    {
+        $cli = new CLIRunner('Test');
+
+        ob_start();
+        $result = $cli->parse(['script', '--help']);
+        $output = ob_get_clean();
+
+        $this->assertTrue($result['help']);
+        $this->assertSame('', $output);
+    }
+
+    public function testParseThrowsMissingRequiredOptionWithoutExit(): void
+    {
+        $cli = new CLIRunner('Test');
+        $cli->register(
+            option: 'req',
+            short: 'r',
+            description: 'Required',
+            type: OptionType::WithValue,
+            required: true
+        );
+
+        ob_start();
+        $this->assertThrows(
+            MissingRequiredOptionException::class,
+            fn() => $cli->parse(['script']),
+            'Missing required value for option --req (-r)'
+        );
+        $output = ob_get_clean();
+
+        $this->assertSame('', $output);
+    }
+
+    public function testDispatchExecutesHandlersAfterParse(): void
+    {
+        $cli = new CLIRunner('Test');
+        $log = [];
+        $cli->register(
+            option: 'make',
+            description: 'Make',
+            type: OptionType::Flag,
+            handler: function () use (&$log): void {
+                $log[] = 'handler';
+            }
+        );
+
+        $cli->parse(['script', '--make']);
+        $this->assertSame([], $log);
+
+        $cli->dispatch();
+        $this->assertSame(['handler'], $log);
+    }
+
+    public function testRunAcceptsExplicitArgv(): void
+    {
+        $cli = new CLIRunner('Test');
+        $called = false;
+        $cli->register(
+            option: 'make',
+            description: 'Make',
+            type: OptionType::Flag,
+            handler: function () use (&$called): void {
+                $called = true;
+            }
+        );
+
+        ob_start();
+        $result = $cli->run(['script', '--make']);
+        $output = ob_get_clean();
+
+        $this->assertTrue($result);
+        $this->assertTrue($called);
+        $this->assertSame('', $output);
     }
 
     public function testExitCodesAndErrorOutput(): void
