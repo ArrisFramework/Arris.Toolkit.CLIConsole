@@ -143,6 +143,27 @@ final class ParserNativeTest extends TestCase
         );
     }
 
+    public function testOptionalValueWithoutValueUsesDefaultOrNull(): void
+    {
+        $fixture = __DIR__ . '/fixtures/native_optional.php';
+
+        $default = $this->runNativeFixture($fixture, ['--log']);
+        $this->assertSame(['log' => 'info'], $default['values']);
+        $this->assertSame(['log' => true], $default['provided']);
+
+        $short = $this->runNativeFixture($fixture, ['-l']);
+        $this->assertSame(['log' => 'info'], $short['values']);
+        $this->assertSame(['log' => true], $short['provided']);
+
+        $withValue = $this->runNativeFixture($fixture, ['--log=debug']);
+        $this->assertSame(['log' => 'debug'], $withValue['values']);
+        $this->assertSame(['log' => true], $withValue['provided']);
+
+        $bare = $this->runNativeFixture($fixture, ['--bare']);
+        $this->assertSame(['log' => 'info', 'bare' => null], $bare['values']);
+        $this->assertSame(['bare' => true], $bare['provided']);
+    }
+
     /**
      * @return array<string, mixed>
      */

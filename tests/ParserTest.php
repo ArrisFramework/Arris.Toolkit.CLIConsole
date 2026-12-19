@@ -311,4 +311,42 @@ final class ParserTest extends TestCase
         $this->assertSame('debug', $result['values']['log']);
         $this->assertSame(['log' => true], $result['provided']);
     }
+
+    public function testOptionalValueWithoutValueUsesDefault(): void
+    {
+        foreach ([['--log'], ['--log='], ['-l']] as $args) {
+            $parser = new Parser();
+            $parser->add(new Option('log', 'l', '', OptionType::WithOptionalValue, 'info'));
+
+            $result = $parser->parse(array_merge(['script'], $args));
+
+            $this->assertSame('info', $result['values']['log']);
+            $this->assertSame(['log' => true], $result['provided']);
+        }
+    }
+
+    public function testOptionalValueWithoutDefaultUsesNull(): void
+    {
+        foreach ([['--log'], ['--log='], ['-l']] as $args) {
+            $parser = new Parser();
+            $parser->add(new Option('log', 'l', '', OptionType::WithOptionalValue, null));
+
+            $result = $parser->parse(array_merge(['script'], $args));
+
+            $this->assertTrue(array_key_exists('log', $result['values']));
+            $this->assertNull($result['values']['log']);
+            $this->assertSame(['log' => true], $result['provided']);
+        }
+    }
+
+    public function testWithValueLongWithoutEqualsAndDefault(): void
+    {
+        $parser = new Parser();
+        $parser->add(new Option('config', 'c', '', OptionType::WithValue, 'default.ini'));
+
+        $result = $parser->parse(['script', '--config']);
+
+        $this->assertSame('default.ini', $result['values']['config']);
+        $this->assertSame(['config' => true], $result['provided']);
+    }
 }

@@ -368,6 +368,27 @@ final class CLIRunnerTest extends TestCase
         $this->assertContains('Second group description', $output);
     }
 
+    public function testOptionalValueHandlerRunsWithDefaultWhenPassedWithoutValue(): void
+    {
+        $cli = new CLIRunner('Test');
+        $log = [];
+        $cli->register(
+            option: 'log',
+            short: 'l',
+            description: 'Log level',
+            type: OptionType::WithOptionalValue,
+            default: 'info',
+            handler: function ($value) use (&$log): void {
+                $log[] = $value;
+            }
+        );
+
+        $this->runCli($cli, ['--log']);
+        $this->runCli($cli, ['--log=debug']);
+
+        $this->assertSame(['info', 'debug'], $log);
+    }
+
     public function testParsePopulatesStateWithoutExecutingHandlersOrOutput(): void
     {
         $cli = new CLIRunner('Test');

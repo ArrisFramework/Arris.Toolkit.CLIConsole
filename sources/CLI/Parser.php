@@ -141,19 +141,18 @@ final class Parser
                                 $i++;
                                 continue;
                             }
-                            if ($option->default !== null) {
+                            if ($option->type === OptionType::WithOptionalValue || $option->default !== null) {
                                 $values[$name] = $option->default;
                                 $provided[$name] = true;
-                            } else {
-                                $shortLabel = $option->short ? " (-{$option->short})" : '';
-                                throw new MissingRequiredOptionException(
-                                    $option->name,
-                                    $option->short,
-                                    "value for option --{$option->name}{$shortLabel} REQUIRED, default value is not set"
-                                );
+                                $i++;
+                                continue;
                             }
-                            $i++;
-                            continue;
+                            $shortLabel = $option->short ? " (-{$option->short})" : '';
+                            throw new MissingRequiredOptionException(
+                                $option->name,
+                                $option->short,
+                                "value for option --{$option->name}{$shortLabel} REQUIRED, default value is not set"
+                            );
                         }
                         $values[$name] = $value;
                         $provided[$name] = true;
@@ -182,7 +181,20 @@ final class Parser
                     continue;
                 }
 
-                if ($option->type === OptionType::WithValue || $option->type === OptionType::WithOptionalValue) {
+                if ($option->type === OptionType::WithOptionalValue) {
+                    $values[$name] = $option->default;
+                    $provided[$name] = true;
+                    $i++;
+                    continue;
+                }
+
+                if ($option->type === OptionType::WithValue) {
+                    if ($option->default !== null) {
+                        $values[$name] = $option->default;
+                        $provided[$name] = true;
+                        $i++;
+                        continue;
+                    }
                     $shortLabel = $option->short ? " (-{$option->short})" : '';
                     throw new MissingRequiredOptionException(
                         $option->name,
@@ -215,7 +227,7 @@ final class Parser
 
                     if ($option->type === OptionType::WithValue || $option->type === OptionType::WithOptionalValue) {
                         if ($i + 1 >= $count) {
-                            if ($option->default !== null) {
+                            if ($option->type === OptionType::WithOptionalValue || $option->default !== null) {
                                 $values[$name] = $option->default;
                                 $provided[$name] = true;
                                 $i++;
@@ -231,7 +243,7 @@ final class Parser
 
                         $nextToken = $tokens[$i + 1];
                         if (!is_string($nextToken)) {
-                            if ($option->default !== null) {
+                            if ($option->type === OptionType::WithOptionalValue || $option->default !== null) {
                                 $values[$name] = $option->default;
                                 $provided[$name] = true;
                                 $i++;
@@ -246,7 +258,7 @@ final class Parser
                         }
 
                         if (str_starts_with($nextToken, '-')) {
-                            if ($option->default !== null) {
+                            if ($option->type === OptionType::WithOptionalValue || $option->default !== null) {
                                 $values[$name] = $option->default;
                                 $provided[$name] = true;
                                 $i++;

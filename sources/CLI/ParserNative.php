@@ -94,6 +94,10 @@ final class ParserNative
                             $values[$name] = $option->default;
                             continue;
                         }
+                        if ($option->type === OptionType::WithOptionalValue) {
+                            $values[$name] = null;
+                            continue;
+                        }
                         $shortLabel = $option->short ? " (-{$option->short})" : '';
                         throw new MissingRequiredOptionException(
                             $option->name,
@@ -104,6 +108,10 @@ final class ParserNative
                     if ($rawValue === '') {
                         if ($option->default !== null) {
                             $values[$name] = $option->default;
+                            continue;
+                        }
+                        if ($option->type === OptionType::WithOptionalValue) {
+                            $values[$name] = null;
                             continue;
                         }
                         $shortLabel = $option->short ? " (-{$option->short})" : '';
@@ -126,6 +134,10 @@ final class ParserNative
                             $values[$name] = $option->default;
                             continue;
                         }
+                        if ($option->type === OptionType::WithOptionalValue) {
+                            $values[$name] = null;
+                            continue;
+                        }
                         $shortLabel = $option->short ? " (-{$option->short})" : '';
                         throw new MissingRequiredOptionException(
                             $option->name,
@@ -136,6 +148,10 @@ final class ParserNative
                     if ($rawValue === '') {
                         if ($option->default !== null) {
                             $values[$name] = $option->default;
+                            continue;
+                        }
+                        if ($option->type === OptionType::WithOptionalValue) {
+                            $values[$name] = null;
                             continue;
                         }
                         $shortLabel = $option->short ? " (-{$option->short})" : '';
@@ -175,7 +191,7 @@ final class ParserNative
         }
 
         foreach ($this->options as $option) {
-            if ($option->isFlag()) {
+            if ($option->isFlag() || $option->type === OptionType::WithOptionalValue) {
                 continue;
             }
 
